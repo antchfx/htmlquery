@@ -583,3 +583,41 @@ func TestChainedAttributeAndChildAxis(t *testing.T) {
 		t.Errorf("expected class=list on cdup result, got %q", SelectAttr(node, "class"))
 	}
 }
+
+func TestMoveToFirstSibling(t *testing.T) {
+	doc := loadHTML("<ul><li>one</li><li>two</li><li>three</li></ul>")
+	list := FindOne(doc, "//ul")
+	nav := CreateXPathNavigator(list.LastChild)
+	if !nav.MoveToFirst() || nav.Current() != list.FirstChild {
+		t.Fatal("expected to move to the first list item")
+	}
+	if nav.MoveToFirst() {
+		t.Fatal("already at the first item")
+	}
+
+	first := &html.Node{Type: html.TextNode, Data: "first"}
+	last := &html.Node{Type: html.TextNode, Data: "last", PrevSibling: first}
+	first.NextSibling = last
+	nav = CreateXPathNavigator(last)
+	if !nav.MoveToFirst() || nav.Current() != first {
+		t.Fatal("expected to follow sibling links without a parent")
+	}
+}
+
+func BenchmarkMoveToFirst(b *testing.B) {
+	for _, n := range []int{4, 100, 1000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			doc := loadHTML("<ul>" + strings.Repeat("<li>item</li>", n) + "</ul>")
+			list := FindOne(doc, "//ul")
+			last := CreateXPathNavigator(list.LastChild)
+			nav := last.Copy()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				nav.MoveTo(last)
+				if !nav.MoveToFirst() {
+					b.Fatal("did not move")
+				}
+			}
+		})
+	}
+}
