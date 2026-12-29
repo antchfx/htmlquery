@@ -347,6 +347,11 @@ func (h *NodeNavigator) MoveToFirst() bool {
 	} else if h.curr.PrevSibling == nil {
 		return false
 	}
+	if parent := h.curr.Parent; parent != nil && parent.FirstChild != nil {
+		h.curr = parent.FirstChild
+		return true
+	}
+	// Nodes linked only through their siblings have no parent to consult.
 	for {
 		node := h.curr.PrevSibling
 		if node == nil {
