@@ -295,6 +295,26 @@ func loadHTML(str string) *html.Node {
 	return node
 }
 
+func TestOutputHTMLRawText(t *testing.T) {
+	doc := loadHTML(`<script type="application/ld+json">{"name":"A & B"}</script><style>p > a {color:red}</style><p>A &amp; B</p>`)
+	for _, tc := range []struct{ tag, want string }{
+		{"script", `{"name":"A & B"}`},
+		{"style", "p > a {color:red}"},
+		{"p", "A &amp; B"},
+	} {
+		node := FindOne(doc, "//"+tc.tag)
+		if got := OutputHTML(node, false); got != tc.want {
+			t.Errorf("inner HTML of %s = %q, want %q", tc.tag, got, tc.want)
+		}
+	}
+
+	foreign := &html.Node{Type: html.ElementNode, Namespace: "svg", Data: "script"}
+	foreign.AppendChild(&html.Node{Type: html.TextNode, Data: "A & B"})
+	if got := OutputHTML(foreign, false); got != "A &amp; B" {
+		t.Errorf("SVG script = %q", got)
+	}
+}
+
 func TestXPathDocumentStringValue(t *testing.T) {
 	doc, err := Parse(strings.NewReader(`<!DOCTYPE html><html><head><title>A</title></head><body>B<!--excluded--><p>C</p></body></html>`))
 	if err != nil {
