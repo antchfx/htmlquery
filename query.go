@@ -227,14 +227,28 @@ func ExistsAttr(n *html.Node, name string) bool {
 	return false
 }
 
-// OutputHTML returns the text including tags name.
+// OutputHTML renders n if self is true, or its inner HTML otherwise.
 func OutputHTML(n *html.Node, self bool) string {
 	var b strings.Builder
 	if self {
 		html.Render(&b, n)
-	} else {
-		for n := n.FirstChild; n != nil; n = n.NextSibling {
-			html.Render(&b, n)
+		return b.String()
+	}
+
+	// Rendering children separately loses the parent context that
+	// x/net/html uses to decide whether to escape text.
+	literal := false
+	if n.Type == html.ElementNode && n.Namespace == "" {
+		switch n.Data {
+		case "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "xmp":
+			literal = true
+		}
+	}
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		if literal && child.Type == html.TextNode {
+			b.WriteString(child.Data)
+		} else {
+			html.Render(&b, child)
 		}
 	}
 	return b.String()
