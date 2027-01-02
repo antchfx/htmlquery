@@ -2,7 +2,9 @@ package htmlquery
 
 import (
 	"compress/gzip"
+	"compress/zlib"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
@@ -123,18 +125,29 @@ func TestLoadURL(t *testing.T) {
 	}
 }
 
-func TestLoadURLWithGzipResponse(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Add("Content-Encoding", "gzip")
-		gz := gzip.NewWriter(w)
-		defer gz.Close()
-		fmt.Fprint(gz, htmlSample)
-	}))
-	defer ts.Close()
-
-	_, err := LoadURL(ts.URL)
-	if err != nil {
-		t.Fatal(err)
+func TestLoadURLWithCompressedResponse(t *testing.T) {
+	for _, encoding := range []string{"gzip", "GZip", "DEFLATE"} {
+		t.Run(encoding, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Encoding", encoding)
+				var writer io.WriteCloser
+				if encoding == "DEFLATE" {
+					writer = zlib.NewWriter(w)
+				} else {
+					writer = gzip.NewWriter(w)
+				}
+				defer writer.Close()
+				fmt.Fprint(writer, htmlSample)
+			}))
+			defer ts.Close()
+			doc, err := LoadURL(ts.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if title := FindOne(doc, "//title"); title == nil || InnerText(title) != "Hello,World!" {
+				t.Error("missing or incorrect title after decompression")
+			}
+		})
 	}
 }
 

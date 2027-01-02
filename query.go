@@ -115,7 +115,7 @@ func LoadURLWithClient(url string, client *http.Client) (*html.Node, error) {
 	defer resp.Body.Close()
 	var reader io.Reader
 	encoding := resp.Header.Get("Content-Encoding")
-	switch encoding {
+	switch strings.ToLower(encoding) {
 	case "gzip":
 		gzipReader, err := gzip.NewReader(resp.Body)
 		if err != nil {
